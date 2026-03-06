@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Number Guessing Game with Save Feature</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f0f0f0;
+        }
+        
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .guess-form {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .guess-input {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+        
+        .guess-button {
+            padding: 10px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .guess-button:hover {
+            background-color: #0056b3;
+        }
+        
+        .reset-button {
+            padding: 10px 20px;
+            background-color: #dc3545;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 10px;
+            width: 100%;
+        }
+        
+        .reset-button:hover {
+            background-color: #c82333;
+        }
+        
+        .message {
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            font-weight: bold;
+            text-align: center;
+        }
+        
+        .message.correct {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .message.high {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeeba;
+        }
+        
+        .message.low {
+            background-color: #cce5ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
+        
+        .message.gameover {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .guess-history {
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            min-height: 60px;
+            margin-top: 20px;
+        }
+        
+        .history-item {
+            display: inline-block;
+            margin: 5px;
+            padding: 5px 10px;
+            background-color: #e9ecef;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+        
+        .history-item.high {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .history-item.low {
+            background-color: #cce5ff;
+            color: #004085;
+        }
+        
+        .save-indicator {
+            font-size: 12px;
+            color: #28a745;
+            margin-top: 5px;
+            text-align: right;
+            transition: opacity 0.5s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Number Guessing Game</h1>
+        
+        <div class="game-info">
+            <span>Guesses: <span id="guess-count">0</span>/10</span>
+            <span id="game-status">Game in progress</span>
+        </div>
+        
+        <form class="guess-form" id="guess-form">
+            <input type="number" id="guess-input" class="guess-input" placeholder="Enter your guess (1-100)" min="1" max="100" required>
+            <button type="submit" class="guess-button" id="guess-button">Guess</button>
+        </form>
+        
+        <button id="reset-game" class="reset-button">Start New Game</button>
+        
+        <div id="message-area" class="message"></div>
+        
+        <div class="guess-history">
+            <strong>Previous guesses:</strong>
+            <div id="guess-history-list"></div>
+        </div>
+        
+        <div id="save-indicator" class="save-indicator">💾 Game auto-saved</div>
+    </div>
+
+    <script>
+        // GuessingGame class with JSON serialization support
+        class GuessingGame {
+            constructor(maxNumber = 100, savedState = null) {
+                if (savedState) {
+                    // Resume from saved state
+                    this.secretNumber = savedState.secretNumber;
+                    this.guesses = savedState.guesses;
+                    this.maxGuesses = savedState.maxGuesses;
+                    this.isGameOver = savedState.isGameOver;
+                } else {
+                    // Start new game
+                    this.secretNumber = Math.floor(Math.random() * maxNumber) + 1;
+                    this.guesses = 0;
+                    this.maxGuesses = 10;
+                    this.isGameOver = false;
+                }
+                console.log("Secret number:", this.secretNumber); // For debugging (remove in production)
+            }
+            
+            guess(number) {
+                if (this.isGameOver) {
+                    return { code: "GAME_OVER", message: "Game is over. Please start a new game." };
+                }
+                
+                this.guesses++;
+                
+                if (this.guesses >= this.maxGuesses) {
+                    this.isGameOver = true;
+                    return { 
+                        code: "MAX_GUESSES", 
+                        message: `Game Over! You've used all ${this.maxGuesses} guesses. The number was ${this.secretNumber}.` 
+                    };
+                }
+                
+                if (number === this.secretNumber) {
+                    return { 
+                        code: "CORRECT", 
+                        message: `Correct! You guessed it in ${this.guesses} guesses!` 
+                    };
+                } else if (number > this.secretNumber) {
+                    return { 
+                        code: "HIGH", 
+                        message: `${number} is too high. Try again.` 
+                    };
+                } else {
+                    return { 
+                        code: "LOW", 
+                        message: `${number} is too low. Try again.` 
+                    };
+                }
+            }
+            
+            checkGuess(number) {
+                if (number === this.secretNumber) {
+                    return "CORRECT";
+                } else if (number > this.secretNumber) {
+                    return "HIGH";
+                } else {
+                    return "LOW";
+                }
+            }
+            
+            getGuessCount() {
+                return this.guesses;
+            }
+            
+            getRemainingGuesses() {
+                return this.maxGuesses - this.guesses;
+            }
+            
+            // Method to get game state for saving
+            toJSON() {
+                return {
+                    secretNumber: this.secretNumber,
+                    guesses: this.guesses,
+                    maxGuesses: this.maxGuesses,
+                    isGameOver: this.isGameOver
+                };
+            }
+        }
+
+        // Game App with localStorage persistence
+        class GameApp {
+            constructor() {
+                // Try to load saved game and history first
+                const savedData = this.loadGame();
+                this.game = savedData.game;
+                this.guessHistory = savedData.history;
+                
+                this.messageArea = document.getElementById('message-area');
+                this.guessCountSpan = document.getElementById('guess-count');
+                this.guessHistoryDiv = document.getElementById('guess-history-list');
+                this.gameStatusSpan = document.getElementById('game-status');
+                this.guessForm = document.getElementById('guess-form');
+                this.guessInput = document.getElementById('guess-input');
+                this.saveIndicator = document.getElementById('save-indicator');
+                
+                this.setupEventListeners();
+                this.updateDisplay();
+                this.displayHistory(); // Make sure history is displayed immediately
+                
+                // Show resume message if game was loaded
+                if (this.game.getGuessCount() > 0 && !this.game.isGameOver) {
+                    this.showMessage(`Welcome back! You have ${this.game.getRemainingGuesses()} guesses remaining.`, 'low');
+                }
+                
+                // Hide save indicator after 2 seconds
+                setTimeout(() => {
+                    this.saveIndicator.style.opacity = '0';
+                }, 2000);
+            }
+            
+            loadGame() {
+                // Check if there's a saved game in localStorage
+                const savedGameJSON = localStorage.getItem('guessingGame');
+                const savedHistoryJSON = localStorage.getItem('guessHistory');
+                
+                let game;
+                let history = [];
+                
+                if (savedGameJSON) {
+                    try {
+                        const savedState = JSON.parse(savedGameJSON);
+                        // Check if game is already over - if so, start new
+                        if (savedState.isGameOver || savedState.guesses >= savedState.maxGuesses) {
+                            game = new GuessingGame();
+                        } else {
+                            game = new GuessingGame(100, savedState);
+                        }
+                    } catch (e) {
+                        console.error('Failed to load saved game:', e);
+                        game = new GuessingGame();
+                    }
+                } else {
+                    game = new GuessingGame();
+                }
+                
+                // Load saved history if it exists
+                if (savedHistoryJSON) {
+                    try {
+                        history = JSON.parse(savedHistoryJSON);
+                        // Validate that history length matches guess count
+                        if (history.length !== game.getGuessCount()) {
+                            console.warn('History length mismatch, resetting history');
+                            history = [];
+                        } else {
+                            console.log('Loaded history:', history); // Debug log
+                        }
+                    } catch (e) {
+                        console.error('Failed to load saved history:', e);
+                    }
+                }
+                
+                return { game, history };
+            }
+            
+            saveGame() {
+                // Save the current game state to localStorage
+                const gameState = this.game.toJSON();
+                localStorage.setItem('guessingGame', JSON.stringify(gameState));
+                
+                // Save the guess history
+                localStorage.setItem('guessHistory', JSON.stringify(this.guessHistory));
+                
+                // Show save indicator
+                this.saveIndicator.style.opacity = '1';
+                setTimeout(() => {
+                    this.saveIndicator.style.opacity = '0';
+                }, 1000);
+                
+                console.log('Game saved:', { game: gameState, history: this.guessHistory }); // For debugging
+            }
+            
+            setupEventListeners() {
+                this.guessForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    this.handleGuess();
+                });
+                
+                // Add reset button handler
+                const resetButton = document.getElementById('reset-game');
+                if (resetButton) {
+                    resetButton.addEventListener('click', () => {
+                        localStorage.removeItem('guessingGame');
+                        localStorage.removeItem('guessHistory');
+                        this.startNewGame();
+                    });
+                }
+            }
+            
+            handleGuess() {
+                const guess = parseInt(this.guessInput.value);
+                
+                if (isNaN(guess) || guess < 1 || guess > 100) {
+                    this.showMessage('Please enter a valid number between 1 and 100.', 'high');
+                    return;
+                }
+                
+                const result = this.game.guess(guess);
+                this.guessHistory.push(guess);
+                
+                // Save game state after every guess
+                this.saveGame();
+                
+                // Display result message
+                this.showMessage(result.message, result.code.toLowerCase());
+                
+                // Handle different game states
+                if (result.code === "CORRECT") {
+                    this.showMessage(`🎉 ${result.message} Starting a new game!`, 'correct');
+                    // Remove saved game since it's completed
+                    localStorage.removeItem('guessingGame');
+                    localStorage.removeItem('guessHistory');
+                    this.startNewGame();
+                } else if (result.code === "MAX_GUESSES") {
+                    this.showMessage(result.message, 'gameover');
+                    // Remove saved game since it's over
+                    localStorage.removeItem('guessingGame');
+                    localStorage.removeItem('guessHistory');
+                    this.startNewGame();
+                } else {
+                    this.updateDisplay();
+                    this.displayHistory();
+                }
+                
+                this.guessInput.value = '';
+                this.guessInput.focus();
+            }
+            
+            displayHistory() {
+                // Clear and rebuild the history display
+                this.guessHistoryDiv.innerHTML = '';
+                
+                if (this.guessHistory.length === 0) {
+                    const emptyMessage = document.createElement('span');
+                    emptyMessage.textContent = 'No guesses yet';
+                    emptyMessage.style.color = '#999';
+                    this.guessHistoryDiv.appendChild(emptyMessage);
+                    return;
+                }
+                
+                // Display each guess
+                this.guessHistory.forEach(guess => {
+                    const guessItem = document.createElement('span');
+                    guessItem.className = 'history-item';
+                    
+                    // Add class based on whether the guess was high or low
+                    const result = this.game.checkGuess(guess);
+                    if (result === "HIGH") {
+                        guessItem.classList.add('high');
+                    } else if (result === "LOW") {
+                        guessItem.classList.add('low');
+                    }
+                    
+                    guessItem.textContent = guess;
+                    this.guessHistoryDiv.appendChild(guessItem);
+                });
+                
+                console.log('Displayed history:', this.guessHistory); // Debug log
+            }
+            
+            showMessage(message, type) {
+                this.messageArea.textContent = message;
+                this.messageArea.className = `message ${type}`;
+            }
+            
+            updateDisplay() {
+                // Update guess count
+                this.guessCountSpan.textContent = this.game.getGuessCount();
+                
+                // Update game status with clear remaining guesses
+                const remaining = this.game.getRemainingGuesses();
+                const status = this.game.isGameOver ? 'Game Over' : `Remaining guesses: ${remaining}`;
+                this.gameStatusSpan.textContent = status;
+            }
+            
+            startNewGame() {
+                this.game = new GuessingGame();
+                this.guessHistory = [];
+                // Save the new game state
+                this.saveGame();
+                this.updateDisplay();
+                this.displayHistory();
+                
+                // Show a brief message about the new game
+                setTimeout(() => {
+                    this.showMessage('New game started! Guess a number between 1 and 100.', 'low');
+                }, 2000);
+            }
+        }
+
+        // Initialize the game when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new GameApp();
+        });
+    </script>
+</body>
+</html>
